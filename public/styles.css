@@ -198,6 +198,10 @@ h3 {
   font-size: 0.92rem;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .banner-warning {
   background-color: var(--warning-bg);
   border-color: var(--warning-border);
