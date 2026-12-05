@@ -7,8 +7,8 @@ An AI-powered Socratic learning companion for a single fixed Concept Card (**Bin
 ## Tech Stack
 
 - **Frontend:** Plain HTML5, CSS3, and vanilla JavaScript (`public/`), zero build step, served statically.
-- **Backend API:** Vercel-compatible Node.js serverless functions (`api/session.js`, `api/turn.js`), mounted identically in `server.js` (Express) for local development.
-- **Generative AI:** Google Gemini API via the official `@google/genai` SDK (free tier), using structured JSON mode (`responseSchema`) and low temperature (`0.25`).
+- **Backend API:** Vercel-compatible Node.js serverless functions (`api/session.js`, `api/turn.js`), Netlify Functions wrappers (`netlify/functions/session.js`, `netlify/functions/turn.js`), and `server.js` (Express) for local development.
+- **Generative AI:** Google Gemini REST API via built-in `fetch` (free tier), using structured JSON mode (`responseSchema`) and low temperature (`0.25`) with zero external AI SDK dependencies.
 - **Testing:** Node's built-in test runner (`node --test`).
 
 ---
@@ -24,9 +24,9 @@ cp .env.example .env
 
 Configure:
 - `GEMINI_API_KEY`: Your free-tier Google AI Studio API key (server-side only; never commit `.env`).
-- `GEMINI_MODEL`: Defaults to `gemini-2.5-flash`. Verify current free-tier model availability in Google AI Studio if needed.
+- `GEMINI_MODEL`: Set `GEMINI_MODEL=<model-name>` in your environment (verify current free-tier model availability in Google AI Studio).
 - `STATE_SECRET`: Long random string used for HMAC-SHA256 signing of stateless session tokens (**required in production**).
-- `PORT`: Optional local port (default `3000`).
+- `PORT`: Optional local server port (set `PORT` in your environment if needed).
 
 ### 2. Run Locally
 
@@ -35,7 +35,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser.
+Open `http://localhost:<PORT>` (matching your configured `PORT`, or the default local port printed in the terminal) in your browser.
 
 ### 3. Run Automated Tests
 
@@ -50,7 +50,7 @@ npm test
 3. Add Environment Variables in Vercel Project Settings:
    - `GEMINI_API_KEY`
    - `STATE_SECRET` (generate with `openssl rand -hex 32`)
-   - `GEMINI_MODEL` (`gemini-2.5-flash`)
+   - `GEMINI_MODEL` (set `GEMINI_MODEL=<model-name>` in your environment)
 4. Deploy. `vercel.json` configures `/api/*` routing and security headers automatically for a public, login-free demo.
 
 ### 5. Deploy on Netlify
@@ -58,14 +58,17 @@ npm test
 1. Push this repository to GitHub/GitLab/Bitbucket (ensure `.env` is excluded via `.gitignore`).
 2. Create a new site from Git in Netlify. `netlify.toml` automatically configures:
    - **Publish directory:** `public`
-   - **Functions directory:** `netlify/functions` (wraps `/api/session.js` and `/api/turn.js` with `x-nf-client-connection-ip` rate limiting)
+   - **Functions directory:** `netlify/functions` (thin ESM wrappers around `/api/session.js` and `/api/turn.js` forwarding `x-nf-client-connection-ip` for rate limiting)
    - **Build command:** leave empty (no build step)
-   - **Redirects & Security Headers:** rewrites `/api/session` and `/api/turn` (`200`, `force = true`) to `/.netlify/functions/*` and applies the CSP (`connect-src 'self'`, `fonts.googleapis.com`, `fonts.gstatic.com`) and security headers.
-3. Add Environment Variables in **Site configuration → Environment variables**:
+   - **Bundling note:** `netlify.toml` uses `node_bundler = "esbuild"` with `included_files = ["lib/**"]`. `lib/aiClient.js` calls the Gemini REST API directly via Node's built-in `fetch` (no external AI SDK in `package.json`), avoiding serverless CJS/ESM module resolution errors.
+   - **Redirects & Security Headers:** rewrites `/api/session` and `/api/turn` (`200`, `force = true`) to `/.netlify/functions/*` and applies the identical strict CSP (`connect-src 'self'`, `https://fonts.googleapis.com`, `https://fonts.gstatic.com`) and security headers.
+   - **Secrets scan config:** `netlify.toml` sets `[build.environment] SECRETS_SCAN_OMIT_KEYS = "PORT,GEMINI_MODEL"` so non-secret config keys do not trigger false positives (`GEMINI_API_KEY` and `STATE_SECRET` are never omitted).
+3. Add required Environment Variables in **Site configuration → Environment variables** with scopes **Builds**, **Functions**, and **Runtime**:
    - `GEMINI_API_KEY`: your free-tier Google AI Studio API key
-   - `GEMINI_MODEL`: `gemini-2.5-flash` (or verify current free-tier availability, e.g., `gemini-3.5-flash`)
+   - `GEMINI_MODEL`: set `GEMINI_MODEL` in your environment
    - `STATE_SECRET`: long random string for HMAC-SHA256 signing (generate with `openssl rand -hex 32`)
-4. Deploy. The frontend continues calling relative paths `/api/session` and `/api/turn` identically across local dev, Vercel, and Netlify.
+4. **Important Netlify UI cleanup:** Delete any stray misspelled UI variable `SECRETS_SCAN_OMIT_KEY` (singular) and any `PORT` variable from **Site configuration → Environment variables** so they do not conflict with Netlify's secrets scanner or runtime.
+5. Deploy. The frontend continues calling relative paths `fetch('/api/session')` and `fetch('/api/turn')` identically across local dev, Vercel, and Netlify.
 
 ---
 
