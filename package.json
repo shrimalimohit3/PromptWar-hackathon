@@ -1,0 +1,19 @@
+{
+  "name": "ai-learning-companion-binary-search",
+  "version": "1.0.0",
+  "description": "AI Learning Companion - Teach, Don't Tell: Socratic Binary Search tutor powered by Google Gemini",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
