@@ -53,6 +53,20 @@ npm test
    - `GEMINI_MODEL` (`gemini-2.5-flash`)
 4. Deploy. `vercel.json` configures `/api/*` routing and security headers automatically for a public, login-free demo.
 
+### 5. Deploy on Netlify
+
+1. Push this repository to GitHub/GitLab/Bitbucket (ensure `.env` is excluded via `.gitignore`).
+2. Create a new site from Git in Netlify. `netlify.toml` automatically configures:
+   - **Publish directory:** `public`
+   - **Functions directory:** `netlify/functions` (wraps `/api/session.js` and `/api/turn.js` with `x-nf-client-connection-ip` rate limiting)
+   - **Build command:** leave empty (no build step)
+   - **Redirects & Security Headers:** rewrites `/api/session` and `/api/turn` (`200`, `force = true`) to `/.netlify/functions/*` and applies the CSP (`connect-src 'self'`, `fonts.googleapis.com`, `fonts.gstatic.com`) and security headers.
+3. Add Environment Variables in **Site configuration → Environment variables**:
+   - `GEMINI_API_KEY`: your free-tier Google AI Studio API key
+   - `GEMINI_MODEL`: `gemini-2.5-flash` (or verify current free-tier availability, e.g., `gemini-3.5-flash`)
+   - `STATE_SECRET`: long random string for HMAC-SHA256 signing (generate with `openssl rand -hex 32`)
+4. Deploy. The frontend continues calling relative paths `/api/session` and `/api/turn` identically across local dev, Vercel, and Netlify.
+
 ---
 
 ## Architecture
