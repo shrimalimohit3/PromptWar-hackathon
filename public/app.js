@@ -1,5 +1,6 @@
 (() => {
   const MAX_CHARS = 1200;
+  const NEAR_LIMIT_CHARS = 1050;
 
   const elements = {
     fallbackBanner: document.getElementById('fallback-banner'),
@@ -8,6 +9,8 @@
     statusTurn: document.getElementById('status-turn'),
     statusHints: document.getElementById('status-hints'),
     statusClarification: document.getElementById('status-clarification'),
+    miniTurn: document.getElementById('mini-turn'),
+    turnDotsPill: document.getElementById('turn-dots-pill'),
     conversationLog: document.getElementById('conversation-log'),
     turnForm: document.getElementById('turn-form'),
     learnerInput: document.getElementById('learner-input'),
@@ -16,6 +19,8 @@
     showSolutionBtn: document.getElementById('show-solution-btn'),
     solutionSection: document.getElementById('solution-section'),
     solutionTableBody: document.getElementById('solution-table-body'),
+    solutionStatIndex: document.getElementById('solution-stat-index'),
+    solutionStatInspected: document.getElementById('solution-stat-inspected'),
     solutionFinalSummary: document.getElementById('solution-final-summary'),
     solutionExplanation: document.getElementById('solution-explanation'),
     summarySection: document.getElementById('summary-section'),
@@ -23,23 +28,49 @@
     summaryExplanation: document.getElementById('summary-explanation'),
     summaryNextStep: document.getElementById('summary-next-step'),
     newRunBtn: document.getElementById('new-run-btn'),
+    navNewRunBtn: document.getElementById('nav-new-run-btn'),
+    startPracticeBtn: document.getElementById('start-practice-btn'),
   };
 
   let signedStateToken = null;
   let isPending = false;
   let runCompleted = false;
+  let typingNode = null;
 
   const MESSAGE_BADGE_MAP = {
-    hint_1: { text: 'Hint 1', className: 'badge-hint' },
-    hint_2: { text: 'Hint 2', className: 'badge-hint' },
+    hint_1: { text: 'Hint 1', className: 'badge-hint-1' },
+    hint_2: { text: 'Hint 2', className: 'badge-hint-2' },
     clarification: { text: 'Clarifying question', className: 'badge-clarification' },
     redirect: { text: 'Redirect', className: 'badge-redirect' },
     solution: { text: 'Solution', className: 'badge-solution' },
     summary: { text: 'Summary', className: 'badge-summary' },
   };
 
+  function prefersReducedMotion() {
+    return (
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  function scrollToTarget(target, { focus = false } = {}) {
+    if (!target) return;
+    target.scrollIntoView({
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      block: 'center',
+    });
+    if (focus && !target.disabled) {
+      target.focus({ preventScroll: true });
+    }
+  }
+
   function showError(message) {
-    elements.errorMessage.textContent = message;
+    const clean = typeof message === 'string' ? message.trim() : '';
+    if (!clean) {
+      clearError();
+      return;
+    }
+    elements.errorMessage.textContent = clean;
     elements.errorBanner.hidden = false;
   }
 
@@ -51,6 +82,7 @@
   function updateCharCounter() {
     const length = elements.learnerInput.value.length;
     elements.charCounter.textContent = `${length} / ${MAX_CHARS}`;
+    elements.charCounter.classList.toggle('is-near-limit', length >= NEAR_LIMIT_CHARS);
   }
 
   function syncControls() {
@@ -58,18 +90,89 @@
     elements.learnerInput.disabled = disabled;
     elements.submitBtn.disabled = disabled;
     elements.showSolutionBtn.disabled = disabled;
+    if (elements.navNewRunBtn) {
+      elements.navNewRunBtn.disabled = isPending;
+    }
     elements.submitBtn.textContent = isPending ? 'Sending...' : 'Submit Answer';
   }
 
   function updateStatusBar(publicState) {
-    elements.statusTurn.textContent = `${publicState.turn}/${publicState.maxTurns}`;
+    const turnText = `${publicState.turn}/${publicState.maxTurns}`;
+    elements.statusTurn.textContent = turnText;
     elements.statusHints.textContent = `${publicState.hintsGiven}/2`;
     elements.statusClarification.textContent = publicState.clarificationUsed ? 'Yes' : 'No';
+    if (elements.miniTurn) {
+      elements.miniTurn.textContent = turnText;
+    }
+    if (elements.turnDotsPill) {
+      elements.turnDotsPill.setAttribute(
+        'aria-label',
+        `Turn ${publicState.turn} of ${publicState.maxTurns}`
+      );
+      const dots = elements.turnDotsPill.querySelectorAll('.turn-dot');
+      dots.forEach((dot, idx) => {
+        dot.setAttribute('data-active', idx < publicState.turn ? 'true' : 'false');
+      });
+    }
+  }
+
+  function scrollChatToBottom() {
+    elements.conversationLog.scrollTo({
+      top: elements.conversationLog.scrollHeight,
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+  }
+
+  function showTypingIndicator() {
+    removeTypingIndicator();
+    const article = document.createElement('article');
+    article.className = 'message message-tutor';
+    article.setAttribute('aria-hidden', 'true');
+
+    const avatar = document.createElement('div');
+    avatar.className = 'tutor-avatar';
+    avatar.textContent = 'T';
+
+    const content = document.createElement('div');
+    content.className = 'message-content';
+
+    const dots = document.createElement('div');
+    dots.className = 'typing-dots';
+    for (let i = 0; i < 3; i += 1) {
+      const dot = document.createElement('span');
+      dot.className = 'typing-dot';
+      dots.appendChild(dot);
+    }
+
+    content.appendChild(dots);
+    article.appendChild(avatar);
+    article.appendChild(content);
+    elements.conversationLog.appendChild(article);
+    typingNode = article;
+    scrollChatToBottom();
+  }
+
+  function removeTypingIndicator() {
+    if (typingNode && typingNode.parentNode) {
+      typingNode.parentNode.removeChild(typingNode);
+    }
+    typingNode = null;
   }
 
   function appendMessage({ role, text, messageType }) {
     const article = document.createElement('article');
     article.className = `message ${role === 'learner' ? 'message-learner' : 'message-tutor'}`;
+
+    if (role === 'tutor') {
+      const avatar = document.createElement('div');
+      avatar.className = 'tutor-avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.textContent = 'T';
+      article.appendChild(avatar);
+    }
+
+    const content = document.createElement('div');
+    content.className = 'message-content';
 
     const meta = document.createElement('div');
     meta.className = 'message-meta';
@@ -96,10 +199,11 @@
     body.className = 'message-body';
     body.textContent = text;
 
-    article.appendChild(meta);
-    article.appendChild(body);
+    content.appendChild(meta);
+    content.appendChild(body);
+    article.appendChild(content);
     elements.conversationLog.appendChild(article);
-    elements.conversationLog.scrollTop = elements.conversationLog.scrollHeight;
+    scrollChatToBottom();
   }
 
   function renderSolution(solution) {
@@ -124,6 +228,13 @@
       elements.solutionTableBody.appendChild(tr);
     }
 
+    if (elements.solutionStatIndex) {
+      elements.solutionStatIndex.textContent = String(solution.finalIndex ?? 5);
+    }
+    if (elements.solutionStatInspected) {
+      elements.solutionStatInspected.textContent = String(solution.middleInspected ?? 3);
+    }
+
     elements.solutionFinalSummary.textContent = `Final result: ${solution.finalSummary || 'found at index 5; middle elements inspected: 3; search successful.'}`;
     elements.solutionExplanation.textContent = solution.explanation || '';
     elements.solutionSection.hidden = false;
@@ -132,16 +243,27 @@
   function renderSummary(summary) {
     if (!summary) return;
     const label = summary.understandingLabel;
-    elements.understandingBadge.textContent = label;
+    elements.understandingBadge.replaceChildren();
     elements.understandingBadge.className = 'understanding-badge';
+
+    const icon = document.createElement('span');
+    icon.setAttribute('aria-hidden', 'true');
 
     if (label === 'Demonstrated Understanding') {
       elements.understandingBadge.classList.add('label-demonstrated');
+      icon.textContent = '✓';
     } else if (label === 'Developing') {
       elements.understandingBadge.classList.add('label-developing');
+      icon.textContent = '◐';
     } else {
       elements.understandingBadge.classList.add('label-getting-started');
+      icon.textContent = '◎';
     }
+
+    const labelText = document.createElement('span');
+    labelText.textContent = label;
+    elements.understandingBadge.appendChild(icon);
+    elements.understandingBadge.appendChild(labelText);
 
     elements.summaryExplanation.textContent = summary.explanation;
     elements.summaryNextStep.textContent = summary.nextStep;
@@ -150,6 +272,7 @@
 
   function resetUiForNewRun() {
     clearError();
+    removeTypingIndicator();
     elements.fallbackBanner.hidden = true;
     elements.solutionSection.hidden = true;
     elements.solutionTableBody.replaceChildren();
@@ -169,7 +292,7 @@
     });
   }
 
-  async function startNewRun() {
+  async function startNewRun({ focusInput = true } = {}) {
     isPending = true;
     runCompleted = false;
     signedStateToken = null;
@@ -193,8 +316,8 @@
     } finally {
       isPending = false;
       syncControls();
-      if (!runCompleted) {
-        elements.learnerInput.focus();
+      if (!runCompleted && focusInput) {
+        elements.learnerInput.focus({ preventScroll: true });
       }
     }
   }
@@ -205,6 +328,7 @@
     clearError();
     isPending = true;
     syncControls();
+    showTypingIndicator();
 
     const displayText =
       action === 'show_solution'
@@ -229,6 +353,7 @@
         throw new Error(data.error || 'Unable to process your turn. Please try again.');
       }
 
+      removeTypingIndicator();
       appendMessage({ role: 'learner', text: displayText });
       if (action !== 'show_solution') {
         elements.learnerInput.value = '';
@@ -260,10 +385,12 @@
         runCompleted = true;
       }
     } catch (err) {
+      removeTypingIndicator();
       showError(
         err.message || 'Network error while contacting the tutor. Please check your connection.'
       );
     } finally {
+      removeTypingIndicator();
       isPending = false;
       syncControls();
     }
@@ -291,5 +418,17 @@
     startNewRun();
   });
 
-  startNewRun();
+  if (elements.navNewRunBtn) {
+    elements.navNewRunBtn.addEventListener('click', () => {
+      startNewRun();
+    });
+  }
+
+  if (elements.startPracticeBtn) {
+    elements.startPracticeBtn.addEventListener('click', () => {
+      scrollToTarget(elements.learnerInput, { focus: true });
+    });
+  }
+
+  startNewRun({ focusInput: false });
 })();

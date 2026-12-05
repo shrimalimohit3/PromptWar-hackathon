@@ -15,6 +15,10 @@ export function createApp({ generateFn = null } = {}) {
 
   app.use((req, res, next) => {
     applySecurityHeaders(res, { isApi: req.path.startsWith('/api/') });
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    );
     next();
   });
 
