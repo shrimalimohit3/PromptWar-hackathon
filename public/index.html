@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Learning Companion — Teach, Don't Tell (Binary Search)</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#learner-input">Skip to answer input</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <div>
+          <p class="eyebrow">AI Learning Companion · Teach, Don't Tell</p>
+          <h1>Binary Search Socratic Tutor</h1>
+          <p class="objective">
+            Explain how Binary Search works on a sorted array, trace changes to its search
+            boundaries, and identify the position of a target element.
+          </p>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-layout">
+      <div
+        id="fallback-banner"
+        class="banner banner-warning"
+        role="status"
+        aria-live="polite"
+        hidden
+      >
+        <strong>Offline fallback mode: AI unavailable</strong>
+        <span>Deterministic rule-based tutoring is active with identical flow limits.</span>
+      </div>
+
+      <div
+        id="error-banner"
+        class="banner banner-error"
+        role="alert"
+        hidden
+      >
+        <span id="error-message"></span>
+      </div>
+
+      <!-- Always-visible Practice Problem Card -->
+      <section class="card problem-card" aria-labelledby="problem-heading">
+        <div class="card-header-row">
+          <h2 id="problem-heading">Practice Problem</h2>
+          <span class="target-pill">Target: <strong>31</strong></span>
+        </div>
+
+        <div class="array-section" aria-label="Sorted array with 0-based indices">
+          <div class="array-grid" role="list">
+            <div class="array-cell" role="listitem">
+              <span class="cell-index">0</span>
+              <span class="cell-value">3</span>
+            </div>
+            <div class="array-cell" role="listitem">
+              <span class="cell-index">1</span>
+              <span class="cell-value">8</span>
+            </div>
+            <div class="array-cell" role="listitem">
+              <span class="cell-index">2</span>
+              <span class="cell-value">12</span>
+            </div>
+            <div class="array-cell" role="listitem">
+              <span class="cell-index">3</span>
+              <span class="cell-value">17</span>
+            </div>
+            <div class="array-cell" role="listitem">
+              <span class="cell-index">4</span>
+              <span class="cell-value">23</span>
+            </div>
+            <div class="array-cell" role="listitem">
+              <span class="cell-index">5</span>
+              <span class="cell-value">31</span>
+            </div>
+            <div class="array-cell" role="listitem">
+              <span class="cell-index">6</span>
+              <span class="cell-value">38</span>
+            </div>
+            <div class="array-cell" role="listitem">
+              <span class="cell-index">7</span>
+              <span class="cell-value">42</span>
+            </div>
+            <div class="array-cell" role="listitem">
+              <span class="cell-index">8</span>
+              <span class="cell-value">56</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="task-details">
+          <p class="task-lead">
+            <strong>Task:</strong> Explain how Binary Search locates <code>31</code>. Include:
+          </p>
+          <ol class="task-list">
+            <li>The initial values of <code>low</code> and <code>high</code>.</li>
+            <li>The <code>mid</code> index and <code>array[mid]</code> in every iteration.</li>
+            <li>How <code>low</code> or <code>high</code> changes after each comparison.</li>
+            <li>The final index at which the target is found.</li>
+            <li>The number of middle elements inspected.</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Status Bar -->
+      <section class="status-bar" aria-label="Session status">
+        <div class="status-chip">
+          <span class="status-label">Turn</span>
+          <strong id="status-turn">0/3</strong>
+        </div>
+        <div class="status-chip">
+          <span class="status-label">Hints used</span>
+          <strong id="status-hints">0/2</strong>
+        </div>
+        <div class="status-chip">
+          <span class="status-label">Clarification used</span>
+          <strong id="status-clarification">No</strong>
+        </div>
+      </section>
+
+      <!-- Conversation Area -->
+      <section class="card chat-card" aria-labelledby="conversation-heading">
+        <h2 id="conversation-heading">Tutoring Conversation</h2>
+
+        <div
+          id="conversation-log"
+          class="conversation-log"
+          aria-live="polite"
+          aria-relevant="additions"
+        >
+          <article class="message message-tutor">
+            <div class="message-meta">
+              <span class="role-label">Tutor</span>
+              <span class="badge badge-welcome">Ready</span>
+            </div>
+            <p class="message-body">
+              Walk me through how Binary Search finds 31 in the array above. Take your best shot —
+              I will guide you with questions or hints if anything is missing.
+            </p>
+          </article>
+        </div>
+
+        <form id="turn-form" class="turn-form" novalidate>
+          <div class="form-header">
+            <label for="learner-input" class="input-label">Your explanation</label>
+            <span id="char-counter" class="char-counter" aria-live="off">0 / 1200</span>
+          </div>
+
+          <textarea
+            id="learner-input"
+            name="message"
+            rows="4"
+            maxlength="1200"
+            placeholder="Example: Start with low = 0 and high = 8. First mid = ..."
+            aria-describedby="char-counter input-hint"
+          ></textarea>
+          <p id="input-hint" class="input-hint">
+            Up to 3 turns per run. Every submission counts as a turn.
+          </p>
+
+          <div class="button-row">
+            <button type="submit" id="submit-btn" class="btn btn-primary">
+              Submit Answer
+            </button>
+            <button type="button" id="show-solution-btn" class="btn btn-secondary">
+              Show Solution
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Worked Solution Card (shown when revealed) -->
+      <section
+        id="solution-section"
+        class="card solution-card"
+        aria-labelledby="solution-heading"
+        hidden
+      >
+        <div class="card-header-row">
+          <h2 id="solution-heading">Reference Solution</h2>
+          <span class="badge badge-solution">Worked Trace</span>
+        </div>
+
+        <div class="table-scroll">
+          <table class="trace-table">
+            <thead>
+              <tr>
+                <th scope="col">Iteration</th>
+                <th scope="col">Low</th>
+                <th scope="col">High</th>
+                <th scope="col">Mid</th>
+                <th scope="col">Array[Mid]</th>
+                <th scope="col">Decision</th>
+              </tr>
+            </thead>
+            <tbody id="solution-table-body"></tbody>
+          </table>
+        </div>
+
+        <div class="solution-final-box">
+          <p id="solution-final-summary" class="solution-final-summary"></p>
+          <p id="solution-explanation" class="solution-explanation"></p>
+        </div>
+      </section>
+
+      <!-- Final Summary Card -->
+      <section
+        id="summary-section"
+        class="card summary-card"
+        aria-labelledby="summary-heading"
+        hidden
+      >
+        <div class="card-header-row">
+          <h2 id="summary-heading">Run Summary</h2>
+          <span id="understanding-badge" class="understanding-badge"></span>
+        </div>
+
+        <p id="summary-explanation" class="summary-explanation"></p>
+        <div class="next-step-box">
+          <h3>Recommended Next Step</h3>
+          <p id="summary-next-step"></p>
+        </div>
+
+        <div class="summary-actions">
+          <button type="button" id="new-run-btn" class="btn btn-primary">
+            Start New Run
+          </button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
